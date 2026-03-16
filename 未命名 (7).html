@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语词汇闯关大挑战</title>
+    <!-- 引入Chart.js绘制错误率柱状图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", Arial, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #71b7e6, #9b59b6);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 新增：教师入口样式 */
+        .teacher-entrance {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            background: #2c3e50;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            opacity: 0.8;
+            z-index: 999;
+            transition: opacity 0.3s;
+        }
+        .teacher-entrance:hover {
+            opacity: 1;
+        }
+
+        /* 新增：教师弹窗样式 */
+        .teacher-modal {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .teacher-modal.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px; right: 20px;
+            font-size: 1.6rem;
+            cursor: pointer;
+            color: #666;
+            transition: color 0.3s;
+        }
+        .modal-close:hover {
+            color: #e74c3c;
+        }
+        .pwd-box {
+            margin-bottom: 20px;
+        }
+        .pwd-box input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+        .pwd-box input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        /* 新增：错误率图表样式 */
+        .chart-box {
+            margin: 20px 0;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* 新增：错误率统计面板 */
+        .stats-panel {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #eee;
+        }
+        .stats-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .stats-title::before {
+            content: "📊";
+            font-size: 1.2rem;
+        }
+        .question-stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .question-stat:last-child {
+            border-bottom: none;
+        }
+        .q-text {
+            flex: 2;
+            color: #34495e;
+        }
+        .q-data {
+            flex: 1.2;
+            text-align: right;
+        }
+        .error-rate {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .total-count {
+            margin-bottom: 15px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        /* 新增：学生答题记录样式 */
+        .record-item {
+            margin: 12px 0;
+            padding: 12px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            background: #f8f9fa;
+        }
+        .record-head {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #2c3e50;
+        }
+        .no-records {
+            text-align: center;
+            padding: 20px;
+            color: #777;
+            font-size: 0.95rem;
+        }
+
+        /* 原有样式保留不变 */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        h1 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+            text-align: center;
+            flex: 1;
+        }
+
+        .score-box, .timer-box {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            color: #3498db;
+            min-width: 100px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .score-box span, .timer-box span {
+            color: #e74c3c;
+            font-size: 1.2rem;
+        }
+
+        .exercise-section {
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            display: none;
+        }
+
+        .exercise-section.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        h2 {
+            color: #34495e;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h2::before {
+            content: "🎯";
+            font-size: 1.5rem;
+        }
+
+        .question {
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            font-size: 1rem;
+            line-height: 1.5;
+            padding: 10px;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+        }
+
+        .question:hover {
+            background-color: #f8f9fa;
+        }
+
+        .question input[type="text"] {
+            width: 120px;
+            height: 40px;
+            margin: 0 8px;
+            padding: 0 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            transition: border-color 0.3s;
+        }
+
+        .question input[type="text"]:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .question select {
+            width: 220px;
+            height: 40px;
+            margin: 0 8px;
+            padding: 0 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            transition: border-color 0.3s;
+            cursor: pointer;
+        }
+
+        .question select:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .next-btn {
+            background-color: #2ecc71;
+        }
+
+        .next-btn:hover {
+            background-color: #27ae60;
+        }
+
+        .submit-btn {
+            background-color: #e67e22;
+            width: 100%;
+            height: 50px;
+            font-size: 1.1rem;
+        }
+
+        .submit-btn:hover {
+            background-color: #d35400;
+        }
+
+        .result-section {
+            margin-top: 30px;
+            padding: 30px;
+            background-color: #f8f9fa;
+            border-radius: 15px;
+            display: none;
+            text-align: center;
+            animation: popIn 0.6s ease;
+        }
+
+        .result-title {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .final-score {
+            font-size: 2rem;
+            color: #e74c3c;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .result-item {
+            margin: 10px 0;
+            font-size: 0.95rem;
+            text-align: left;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .result-item.correct {
+            background-color: rgba(46, 204, 113, 0.1);
+            border-left: 4px solid #27ae60;
+        }
+
+        .result-item.wrong {
+            background-color: rgba(231, 76, 60, 0.1);
+            border-left: 4px solid #e74c3c;
+        }
+
+        .correct-answer {
+            color: #27ae60;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .wrong-answer {
+            color: #e74c3c;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .feedback {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            animation: slideDown 0.3s ease, fadeOut 0.5s ease 2s forwards;
+        }
+
+        .feedback.correct {
+            background-color: #27ae60;
+        }
+
+        .feedback.wrong {
+            background-color: #e74c3c;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translate(-50%, -20px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; }
+        }
+
+        .start-game-btn {
+            display: block;
+            margin: 50px auto;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, #3498db, #8e44ad);
+        }
+    </style>
+</head>
+<body>
+    <!-- 新增：教师入口 -->
+    <div class="teacher-entrance" id="teacherEntrance">👨‍🏫 教师查看</div>
+
+    <!-- 新增：教师弹窗 -->
+    <div class="teacher-modal" id="teacherModal">
+        <div class="modal-content">
+            <span class="modal-close" id="modalClose">×</span>
+            <h2 style="margin-bottom: 20px; color: #2c3e50;">📈 班级答题统计</h2>
+            
+            <div class="pwd-box">
+                <input type="password" id="teacherPwd" placeholder="请输入教师密码（默认：123456）">
+                <button class="btn" id="checkPwdBtn">验证进入</button>
+            </div>
+
+            <!-- 错误率统计内容（默认隐藏） -->
+            <div id="statsContent" style="display: none;">
+                <div class="total-count" id="totalStudentCount">总答题人数：0人</div>
+                
+                <!-- 错误率柱状图 -->
+                <div class="chart-box">
+                    <canvas id="errorRateChart"></canvas>
+                </div>
+
+                <!-- 错误率详细面板 -->
+                <div class="stats-panel">
+                    <div class="stats-title">每题错误率详情</div>
+                    <div id="statsList"></div>
+                </div>
+
+                <!-- 学生答题明细 -->
+                <h3 style="margin: 20px 0 10px 0; color: #2c3e50;">📋 学生答题明细</h3>
+                <div id="studentRecords"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 原有页面内容完全保留 -->
+        <div class="game-header">
+            <div class="score-box">
+                得分: <span id="score">0</span>
+            </div>
+            <h1>英语词汇闯关大挑战</h1>
+            <div class="timer-box">
+                用时: <span id="timer">00:00</span>
+            </div>
+        </div>
+
+        <button class="btn start-game-btn" id="startGameBtn">开始闯关</button>
+
+        <div class="exercise-section" id="exercise1">
+            <h2>第一关：词根/单词填空</h2>
+            <div class="question">
+                <input type="text" id="q1" placeholder="填写答案"> of gastric juice(分泌)
+            </div>
+            <div class="question">
+                <input type="text" id="q2" placeholder="填写答案"> of skeletal muscles(收缩)
+            </div>
+            <div class="question">
+                <input type="text" id="q3" placeholder="填写答案"> physiology(神经生理学)
+            </div>
+            <div class="question">
+                cardio<input type="text" id="q4" placeholder="填写答案">(心电图检查)
+            </div>
+            <div class="question">
+                <input type="text" id="q5" placeholder="填写答案">scope(内窥镜)
+            </div>
+            <div class="question">
+                <input type="text" id="q6" placeholder="填写答案">cystectomy（胆囊切除术）
+            </div>
+            <div class="btn-container">
+                <button class="btn next-btn" id="nextBtn1">提交并进入下一关 →</button>
+            </div>
+        </div>
+
+        <div class="exercise-section" id="exercise2">
+            <h2>第二关：短语选词填空</h2>
+            <div class="question">
+                1. <select id="q7">
+                    <option value="">请选择</option>
+                    <option value="epoch-making">epoch-making</option>
+                    <option value="poverty-stricken">poverty-stricken</option>
+                    <option value="positive-minded">positive-minded</option>
+                </select> people view problems as opportunities, embrace risks and uncertainties, and take ownership of their lives.
+            </div>
+            <div class="question">
+                2. The CPC Central Committee and the central government helped 832 <select id="q8">
+                    <option value="">请选择</option>
+                    <option value="epoch-making">epoch-making</option>
+                    <option value="poverty-stricken">poverty-stricken</option>
+                    <option value="positive-minded">positive-minded</option>
+                </select> counties get rid of poverty by the end of 2020.
+            </div>
+            <div class="question">
+                3. The founding of the Communist Party is a(n) <select id="q9">
+                    <option value="">请选择</option>
+                    <option value="epoch-making">epoch-making</option>
+                    <option value="poverty-stricken">poverty-stricken</option>
+                    <option value="positive-minded">positive-minded</option>
+                </select> event in China’s history.
+            </div>
+            <div class="btn-container">
+                <button class="btn submit-btn" id="finalSubmitBtn">提交最终答案</button>
+            </div>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <h3 class="result-title">🎉 闯关完成！</h3>
+            <div>你的最终得分</div>
+            <div class="final-score" id="finalScore">0</div>
+            <div>总用时：<span id="finalTime">00:00</span></div>
+            <div id="answerDetails" style="margin-top: 20px;"></div>
+            <button class="btn" id="restartBtn" style="margin-top: 20px;">再来一次</button>
+        </div>
+    </div>
+
+    <script>
+        // 核心游戏变量
+        let score = 0;
+        let startTime = 0;
+        let timerInterval = null;
+        let totalSeconds = 0;
+        
+        // 正确答案库
+        const correctAnswers = {
+            q1: "secretion",
+            q2: "contraction",
+            q3: "neuro",
+            q4: "graphy",
+            q5: "endo",
+            q6: "chole",
+            q7: "positive-minded",
+            q8: "poverty-stricken",
+            q9: "epoch-making"
+        };
+
+        // 题目描述（用于教师统计展示）
+        const questionDescriptions = {
+            q1: "1. ____ of gastric juice(分泌)",
+            q2: "2. ____ of skeletal muscles(收缩)",
+            q3: "3. ____ physiology(神经生理学)",
+            q4: "4. cardio____(心电图检查)",
+            q5: "5. ____scope(内窥镜)",
+            q6: "6. ____cystectomy（胆囊切除术）",
+            q7: "7. 第一题选词填空",
+            q8: "8. 第二题选词填空",
+            q9: "9. 第三题选词填空"
+        };
+
+        // 教师密码（可自行修改）
+        const TEACHER_PASSWORD = "123456";
+
+        // DOM元素
+        const startGameBtn = document.getElementById('startGameBtn');
+        const exercise1 = document.getElementById('exercise1');
+        const exercise2 = document.getElementById('exercise2');
+        const nextBtn1 = document.getElementById('nextBtn1');
+        const finalSubmitBtn = document.getElementById('finalSubmitBtn');
+        const resultSection = document.getElementById('resultSection');
+        const scoreEl = document.getElementById('score');
+        const timerEl = document.getElementById('timer');
+        const finalScoreEl = document.getElementById('finalScore');
+        const finalTimeEl = document.getElementById('finalTime');
+        const answerDetailsEl = document.getElementById('answerDetails');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // 新增：教师功能DOM元素
+        const teacherEntrance = document.getElementById('teacherEntrance');
+        const teacherModal = document.getElementById('teacherModal');
+        const modalClose = document.getElementById('modalClose');
+        const teacherPwd = document.getElementById('teacherPwd');
+        const checkPwdBtn = document.getElementById('checkPwdBtn');
+        const statsContent = document.getElementById('statsContent');
+        const totalStudentCount = document.getElementById('totalStudentCount');
+        const statsList = document.getElementById('statsList');
+        const studentRecords = document.getElementById('studentRecords');
+
+        // 格式化时间（秒→分:秒）
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const secs = (seconds % 60).toString().padStart(2, '0');
+            return `${mins}:${secs}`;
+        }
+
+        // 启动计时器
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                totalSeconds = Math.floor((Date.now() - startTime) / 1000);
+                timerEl.textContent = formatTime(totalSeconds);
+            }, 1000);
+        }
+
+        // 停止计时器
+        function stopTimer() {
+            clearInterval(timerInterval);
+            finalTimeEl.textContent = formatTime(totalSeconds);
+        }
+
+        // 显示反馈提示
+        function showFeedback(message, isCorrect) {
+            const feedback = document.createElement('div');
+            feedback.className = `feedback ${isCorrect ? 'correct' : 'wrong'}`;
+            feedback.textContent = message;
+            document.body.appendChild(feedback);
+            setTimeout(() => {
+                feedback.remove();
+            }, 2500);
+        }
+
+        // 新增：保存学生答题记录到本地存储
+        function saveStudentRecord() {
+            // 收集学生所有答案
+            const studentAnswers = {};
+            for (let i = 1; i <= 9; i++) {
+                const qId = `q${i}`;
+                const input = document.getElementById(qId);
+                studentAnswers[qId] = input.value.trim().toLowerCase();
+            }
+
+            // 构建记录对象
+            const record = {
+                time: new Date().toLocaleString(), // 答题时间
+                score: score, // 得分
+                answers: studentAnswers, // 所有答案
+                usedTime: formatTime(totalSeconds) // 用时
+            };
+
+            // 从本地存储获取已有记录，若无则初始化空数组
+            const existingRecords = JSON.parse(localStorage.getItem('vocabGameRecords') || '[]');
+            existingRecords.push(record);
+            
+            // 保存回本地存储
+            localStorage.setItem('vocabGameRecords', JSON.stringify(existingRecords));
+        }
+
+        // 新增：计算每题错误率
+        function calculateErrorRates() {
+            const records = JSON.parse(localStorage.getItem('vocabGameRecords') || '[]');
+            const totalStudents = records.length;
+            
+            // 初始化每题错误数
+            const errorCount = {
+                q1: 0, q2: 0, q3: 0, q4: 0, q5: 0,
+                q6: 0, q7: 0, q8: 0, q9: 0
+            };
+
+            // 遍历所有学生记录，统计错误数
+            records.forEach(record => {
+                Object.keys(errorCount).forEach(qId => {
+                    if (record.answers[qId] !== correctAnswers[qId]) {
+                        errorCount[qId]++;
+                    }
+                });
+            });
+
+            // 计算错误率（保留1位小数）
+            const errorRates = {};
+            Object.keys(errorCount).forEach(qId => {
+                errorRates[qId] = totalStudents > 0 
+                    ? (errorCount[qId] / totalStudents * 100).toFixed(1) 
+                    : 0;
+            });
+
+            return {
+                totalStudents,
+                errorCount,
+                errorRates
+            };
+        }
+
+        // 新增：绘制错误率柱状图
+        function drawErrorRateChart() {
+            const { errorRates } = calculateErrorRates();
+            const ctx = document.getElementById('errorRateChart').getContext('2d');
+            
+            // 准备图表数据
+            const labels = ['题1', '题2', '题3', '题4', '题5', '题6', '题7', '题8', '题9'];
+            const data = [
+                errorRates.q1, errorRates.q2, errorRates.q3,
+                errorRates.q4, errorRates.q5, errorRates.q6,
+                errorRates.q7, errorRates.q8, errorRates.q9
+            ];
+
+            // 创建图表
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '错误率 (%)',
+                        data: data,
+                        backgroundColor: '#e74c3c',
+                        borderColor: '#c0392b',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: '错误率 (%)',
+                                color: '#2c3e50'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '题目编号',
+                                color: '#2c3e50'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        },
+                        title: {
+                            display: true,
+                            text: '每题错误率统计',
+                            color: '#2c3e50',
+                            font: {
+                                size: 16
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 新增：渲染错误率统计列表
+        function renderStatsList() {
+            const { totalStudents, errorCount, errorRates } = calculateErrorRates();
+            let html = '';
+
+            Object.keys(questionDescriptions).forEach(qId => {
+                html += `
+                    <div class="question-stat">
+                        <div class="q-text">${questionDescriptions[qId]}</div>
+                        <div class="q-data">
+                            错误：${errorCount[qId]}人 
+                            <span class="error-rate">${errorRates[qId]}%</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            statsList.innerHTML = html;
+            totalStudentCount.textContent = `总答题人数：${totalStudents}人`;
+        }
+
+        // 新增：渲染学生答题明细
+        function renderStudentRecords() {
+            const records = JSON.parse(localStorage.getItem('vocabGameRecords') || '[]');
+            
+            if (records.length === 0) {
+                studentRecords.innerHTML = '<div class="no-records">暂无学生答题记录</div>';
+                return;
+            }
+
+            let html = '';
+            records.forEach((record, index) => {
+                html += `
+                    <div class="record-item">
+                        <div class="record-head">
+                            <span>学生${index + 1}</span>
+                            <span>${record.time} | 得分：${record.score} | 用时：${record.usedTime}</span>
+                        </div>
+                `;
+
+                // 遍历该学生的所有答案
+                Object.keys(questionDescriptions).forEach(qId => {
+                    const userAnswer = record.answers[qId] || '未填写';
+                    const isCorrect = userAnswer === correctAnswers[qId];
+                    html += `
+                        <div style="margin: 4px 0;">
+                            ${questionDescriptions[qId]} 
+                            <br>
+                            答案：${userAnswer} 
+                            ${isCorrect 
+                                ? '<span style="color: #27ae60; font-weight: bold;">✓ 正确</span>' 
+                                : `<span style="color: #e74c3c; font-weight: bold;">✗ 错误（正确答案：${correctAnswers[qId]}）</span>`
+                            }
+                        </div>
+                    `;
+                });
+
+                html += '</div>';
+            });
+
+            studentRecords.innerHTML = html;
+        }
+
+        // 新增：教师验证密码并展示统计
+        function checkTeacherPassword() {
+            if (teacherPwd.value === TEACHER_PASSWORD) {
+                statsContent.style.display = 'block';
+                drawErrorRateChart();
+                renderStatsList();
+                renderStudentRecords();
+                teacherPwd.value = ''; // 清空密码框
+            } else {
+                showFeedback('密码错误，请重新输入！', false);
+            }
+        }
+
+        // 验证第一关答案
+        function checkExercise1Answers() {
+            let isAllFilled = true;
+            let correctCount = 0;
+
+            for (let i = 1; i <= 6; i++) {
+                const input = document.getElementById(`q${i}`);
+                const value = input.value.trim().toLowerCase();
+                
+                if (value === '') {
+                    isAllFilled = false;
+                    continue;
+                }
+
+                if (value === correctAnswers[`q${i}`]) {
+                    correctCount++;
+                    score += 10;
+                }
+            }
+
+            if (!isAllFilled) {
+                showFeedback("请完成第一关所有题目！", false);
+                return false;
+            }
+
+            scoreEl.textContent = score;
+            showFeedback(`第一关答对${correctCount}题，得分+${correctCount*10}！`, true);
+            
+            exercise1.classList.remove('active');
+            exercise2.classList.add('active');
+            exercise2.scrollIntoView({ behavior: 'smooth' });
+            return true;
+        }
+
+        // 生成最终结果详情
+        function generateResultDetails() {
+            let detailsHTML = '';
+            let totalCorrect = 0;
+
+            for (let i = 1; i <= 9; i++) {
+                const qId = `q${i}`;
+                const input = document.getElementById(qId);
+                const userAnswer = input.value.trim().toLowerCase();
+                const isCorrect = userAnswer === correctAnswers[qId];
+                
+                if (isCorrect) totalCorrect++;
+
+                let questionDesc = '';
+                switch(qId) {
+                    case 'q1': questionDesc = '1. ____ of gastric juice(分泌)'; break;
+                    case 'q2': questionDesc = '2. ____ of skeletal muscles(收缩)'; break;
+                    case 'q3': questionDesc = '3. ____ physiology(神经生理学)'; break;
+                    case 'q4': questionDesc = '4. cardio____(心电图检查)'; break;
+                    case 'q5': questionDesc = '5. ____scope(内窥镜)'; break;
+                    case 'q6': questionDesc = '6. ____cystectomy（胆囊切除术）'; break;
+                    case 'q7': questionDesc = '7. 第一题选词填空'; break;
+                    case 'q8': questionDesc = '8. 第二题选词填空'; break;
+                    case 'q9': questionDesc = '9. 第三题选词填空'; break;
+                }
+
+                detailsHTML += `
+                    <div class="result-item ${isCorrect ? 'correct' : 'wrong'}">
+                        ${questionDesc}
+                        <br>你的答案：${userAnswer || '未填写'} 
+                        ${isCorrect ? 
+                            `<span class="correct-answer">✓ 正确答案：${correctAnswers[qId]}</span>` : 
+                            `<span class="wrong-answer">✗ 正确答案：${correctAnswers[qId]}</span>`
+                        }
+                    </div>
+                `;
+            }
+
+            answerDetailsEl.innerHTML = detailsHTML;
+            finalScoreEl.textContent = score;
+            
+            let encouragement = '';
+            if (score >= 80) encouragement = "🌟 太棒了！词汇大师！";
+            else if (score >= 60) encouragement = "👍 表现不错，继续加油！";
+            else encouragement = "💪 再努力一下，你可以的！";
+            
+            answerDetailsEl.innerHTML = `<div style="margin-bottom:15px; font-size:1rem;">${encouragement}</div>` + detailsHTML;
+        }
+
+        // 重置游戏
+        function resetGame() {
+            score = 0;
+            totalSeconds = 0;
+            scoreEl.textContent = 0;
+            timerEl.textContent = "00:00";
+            
+            startGameBtn.style.display = 'block';
+            exercise1.classList.remove('active');
+            exercise2.classList.remove('active');
+            resultSection.style.display = 'none';
+            
+            for (let i = 1; i <= 9; i++) {
+                const input = document.getElementById(`q${i}`);
+                if (input.tagName === 'INPUT') input.value = '';
+                else input.selectedIndex = 0;
+            }
+        }
+
+        // 原有事件监听
+        startGameBtn.addEventListener('click', function() {
+            this.style.display = 'none';
+            exercise1.classList.add('active');
+            startTimer();
+            showFeedback("游戏开始！加油💪", true);
+        });
+
+        nextBtn1.addEventListener('click', checkExercise1Answers);
+
+        finalSubmitBtn.addEventListener('click', function() {
+            let isAllFilled = true;
+            for (let i = 7; i <= 9; i++) {
+                const input = document.getElementById(`q${i}`);
+                if (input.value.trim() === '') {
+                    isAllFilled = false;
+                    break;
+                }
+            }
+
+            if (!isAllFilled) {
+                showFeedback("请完成第二关所有题目！", false);
+                return;
+            }
+
+            let correctCount = 0;
+            for (let i = 7; i <= 9; i++) {
+                const input = document.getElementById(`q${i}`);
+                const value = input.value.trim().toLowerCase();
+                if (value === correctAnswers[`q${i}`]) {
+                    correctCount++;
+                    score += 10;
+                }
+            }
+
+            scoreEl.textContent = score;
+            stopTimer();
+            generateResultDetails();
+            resultSection.style.display = 'block';
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+            
+            // 新增：保存学生答题记录
+            saveStudentRecord();
+            
+            showFeedback(`第二关答对${correctCount}题，最终得分${score}！`, true);
+        });
+
+        restartBtn.addEventListener('click', resetGame);
+
+        // 新增：教师功能事件监听
+        teacherEntrance.addEventListener('click', function() {
+            teacherModal.classList.add('active');
+        });
+
+        modalClose.addEventListener('click', function() {
+            teacherModal.classList.remove('active');
+            statsContent.style.display = 'none'; // 隐藏统计内容
+        });
+
+        checkPwdBtn.addEventListener('click', checkTeacherPassword);
+
+        // 支持回车验证密码
+        teacherPwd.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                checkTeacherPassword();
+            }
+        });
+
+        // 点击弹窗外层关闭
+        teacherModal.addEventListener('click', function(e) {
+            if (e.target === teacherModal) {
+                teacherModal.classList.remove('active');
+                statsContent.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
